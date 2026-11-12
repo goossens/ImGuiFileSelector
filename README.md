@@ -16,6 +16,12 @@
 
 Simple File Selector for Dear ImGui with a MacOS pedigree/layout and a Dear ImGui look and feel.
 
+The code for this widget is part of a larger project ([ObjectTalk](https://github.com/goossens/ObjectTalk))
+and this repository is simply a snapshot of the relevant file selector code to provide easy reuse.
+As part of this code is automatically generated, references to the master project are provided where required.
+You can find all file selector source code components in the
+[ObjectTalk repository](https://github.com/goossens/ObjectTalk/tree/master/3rdparty/imguifilesector).
+
 ![Screenshot](docs/screenshot.png)
 
 ## Features
@@ -67,9 +73,16 @@ Simple File Selector for Dear ImGui with a MacOS pedigree/layout and a Dear ImGu
 
 ## Integration
 
-This repository provides a simple mechanism to create file selector widget:
+As explained above, the file selector is developed and maintained as part of a larger project.
+In that bigger project, the file selector is spread out over multiple source files and some
+of those are automatically generated using tools. Every time the edifile selectoror is updated
+in the bigger project, relevant files are concatenated into a simple distribution which is
+included here.
 
-- Include the FileSelector.cpp, FileSelector.h, FileSelectorIcons.cpp and FileSelectorIcons.h files in your project.
+This repository therefore provides a simple mechanism to reuse the file selector in any
+Dear ImGui context by doing the following:
+
+- Include the FileSelector.cpp and FileSelector.h files in your project.
 - See the [documentation](docs/overview.md) on how to use the widget.
 
 ## Versioning
