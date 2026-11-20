@@ -17,6 +17,7 @@ wherever they want in whatever format.
 		SortColumn sortColumn = SortColumn::name;
 		SortOrder sortOrder = SortOrder::ascending;
 		size_t sizeBarWidthInGlyphs = 25;
+		size_t columnWidthInGlyphs = 25;
 		float iconScale = 4.0f;
 	};
 

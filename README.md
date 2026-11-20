@@ -75,7 +75,7 @@ You can find all file selector source code components in the
 
 As explained above, the file selector is developed and maintained as part of a larger project.
 In that bigger project, the file selector is spread out over multiple source files and some
-of those are automatically generated using tools. Every time the edifile selectoror is updated
+of those are automatically generated using tools. Every time the file selector is updated
 in the bigger project, relevant files are concatenated into a simple distribution which is
 included here.
 
@@ -113,7 +113,7 @@ in the first place. Without you, this notification system would not exist.
 This work is licensed under the terms of the MIT license.
 For a copy, see <https://opensource.org/licenses/MIT>.
 
-The file and folder icons are derived from [Pictogrammers](https://pictogrammers.com/)
+The included file and folder icons are derived from [Pictogrammers](https://pictogrammers.com/)
 that are released as free, open-source, and GPL friendly. You may use them
 for commercial projects, open-source projects, or anything really.
 Icons are distributed under the [Apache 2.0 license](https://www.apache.org/licenses/LICENSE-2.0).

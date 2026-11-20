@@ -10,21 +10,20 @@ To use this widget, you need to fullfil 5 requirements:
 
 ### Integrate Widget
 
-You integrate the File Selector widget in your project by including the following 4 files
+You integrate the File Selector widget in your project by including the following files
 from the top level of this repository in your project:
 
 - FileSelector.cpp
 - FileSelector.h
-- FileSelectorIcons.cpp
-- FileSelectorIcons.h
 
 ### Widget Instantiation
+
 You have two choices for widget instantiation. You can either instantiate it somewhere
 in your app (you can even have multiple instances) or you use the included singleton
 interface. The FileSelector class maintains state between activations, so if you have
 multiple instances, they would potentially have different states. For most applications
 using the singleton interface or just have one private instance would ensure that the
-state in consistent throughout the app.
+state is consistent throughout the app.
 
 ``` cpp
 	// use the singleton
@@ -41,10 +40,10 @@ state in consistent throughout the app.
 To open the widget, you must call the activation function associated with the
 intended mode:
 
-- **OpenFile** to popup a selector to open a single file.
-- **SaveAs** to popup a selector to save to a single file.
-- **SelectFiles** to popup a selector to select one or more files.
-- **SelectDirectory** to popup a selector to select a directory.
+- **OpenFile** to popup a selector dialog to open a single file.
+- **SaveAs** to popup a selector dialog to save to a single file.
+- **SelectFiles** to popup a selector dialog to select one or more files.
+- **SelectDirectory** to popup a selector dialog to select a directory.
 
 As long as a selector dialog is open, subsequent calls to any of these functions
 will be ignored.
