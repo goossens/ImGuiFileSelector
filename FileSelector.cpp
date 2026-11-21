@@ -403,6 +403,12 @@ void FileSelector::renderFileDialog() {
 		refreshListings = false;
 	}
 
+	// select item (if required)
+	if (!nextSelection.empty()) {
+		selectEntry(nextSelection);
+		nextSelection.clear();
+	}
+
 	// get reusable values
 	frameHeight = ImGui::GetFrameHeight();
 	glyphSize = ImGui::CalcTextSize("#");
@@ -436,7 +442,7 @@ void FileSelector::renderFileDialog() {
 		switch (state.view) {
 			case View::icons: renderIconView(size); break;
 			case View::list: renderListView(size); break;
-			case View::columns: renderColumnsView(size); break;
+			case View::columns: renderColumnView(size); break;
 		}
 
 		if (accessoryView) {
@@ -524,7 +530,10 @@ void FileSelector::renderHeader() {
 			ImGui::SetKeyboardFocusHere();
 		}
 
-		inputPath("###saveas", &saveAsString);
+		if (inputPath("###saveas", &saveAsString)) {
+			virtualOK = true;
+		}
+
 		spacing();
 	}
 
@@ -674,7 +683,7 @@ void FileSelector::renderHeader() {
 //
 
 void FileSelector::renderIconView(ImVec2 size) {
-	ImGui::BeginChild("icons", size, ImGuiChildFlags_Borders);
+	ImGui::BeginChild("iconView", size, ImGuiChildFlags_Borders);
 
 	auto drawList = ImGui::GetWindowDrawList();
 	auto font = ImGui::GetFont();
@@ -713,10 +722,7 @@ void FileSelector::renderIconView(ImVec2 size) {
 		}
 
 		// render popup context menu for right click (ctrl-click on MacOS)
-		if (ImGui::BeginPopupContextItem()) {
-			renderEntryContextMenu(entry);
-			ImGui::EndPopup();
-		}
+		renderEntryContextMenu(entry);
 
 		// render the icon
 		IconData iconData{
@@ -739,39 +745,7 @@ void FileSelector::renderIconView(ImVec2 size) {
 		}
 	});
 
-	if (ImGui::BeginPopupContextWindow(nullptr, ImGuiPopupFlags_NoOpenOverItems)) {
-		auto sortMenu = [this](const std::string& label, SortColumn column) {
-			bool isSelected = state.sortColumn == column;
-
-			if (ImGui::MenuItem(label.c_str(), nullptr, isSelected)) {
-				if (isSelected) {
-					state.sortOrder = (state.sortOrder == SortOrder::ascending)
-						? SortOrder::descending
-						: SortOrder::ascending;
-
-				} else {
-					state.sortColumn = column;
-					state.sortOrder = SortOrder::ascending;
-				}
-
-				listing.sort(state);
-			}
-		};
-
-		if (ImGui::MenuItem(labels.showInFinder.c_str())) {
-			showInFinder(state.currentPath.parent_path());
-		}
-
-		ImGui::Separator();
-
-		ImGui::TextDisabled("%s", labels.sortItemsBy.c_str());
-		sortMenu(labels.nameColumn, SortColumn::name);
-		sortMenu(labels.typeColumn, SortColumn::type);
-		sortMenu(labels.dateColumn, SortColumn::date);
-		sortMenu(labels.sizeColumn, SortColumn::size);
-		ImGui::EndPopup();
-	}
-
+	renderListingContextMenu();
 	ImGui::EndChild();
 }
 
@@ -839,10 +813,7 @@ void FileSelector::renderListView(ImVec2 size) {
 			}
 
 			// render popup context menu for right click (ctrl-click on MacOS)
-			if (ImGui::BeginPopupContextItem()) {
-				renderEntryContextMenu(entry);
-				ImGui::EndPopup();
-			}
+			renderEntryContextMenu(entry);
 
 			// show type
 			ImGui::TableSetColumnIndex(1);
@@ -863,12 +834,12 @@ void FileSelector::renderListView(ImVec2 size) {
 
 
 //
-//	FileSelector::renderColumnsView
+//	FileSelector::renderColumnView
 //
 
-void FileSelector::renderColumnsView(ImVec2 size) {
+void FileSelector::renderColumnView(ImVec2 size) {
 	ImGui::BeginChild(
-		"columns",
+		"columnView",
 		size,
 		ImGuiChildFlags_AlwaysUseWindowPadding,
 		ImGuiWindowFlags_AlwaysHorizontalScrollbar);
@@ -905,9 +876,53 @@ void FileSelector::renderColumnsView(ImVec2 size) {
 			ImGui::SameLine();
 
 			// render the name
-			if (ImGui::Selectable(entry.name.c_str(), column.getSelectedChild() == entry.name)) {
+			ImGui::Selectable(entry.name.c_str(), column.getSelectedChild() == entry.name);
+
+			// handle clicks and double chicks
+			auto clickCount = ImGui::GetItemClickedCountWithSingleClickDelay(ImGuiMouseButton_Left, 0.0f);
+
+			if (clickCount == 1) {
 				if (entry.isDirectory) {
+					// make this directory the current path
 					nextPath = entry.path;
+
+				} else {
+					// make this column the current path
+					nextPath = column.getPath();
+
+					// and handle file action based on current mode
+					if (mode == Mode::openFile || mode == Mode::saveAs) {
+						nextSelection = entry.path;
+
+						if (mode == Mode::saveAs) {
+							saveAsString = entry.name;
+						}
+					}
+				}
+
+			} else if (clickCount == 2) {
+				// handle file action based on current mode
+				if (mode == Mode::openFile) {
+					nextPath = column.getPath();
+					selectedPath = entry.path;
+					action = Action::selectedOpenFile;
+
+				} else if (mode == Mode::saveAs) {
+					nextPath = column.getPath();
+
+					if (std::filesystem::exists(entry.path)) {
+						nextSelection = entry.path;
+						openOverWrite = true;
+
+					} else {
+						selectedPath = entry.path;
+						action = Action::selectedSaveAs;
+					}
+
+				} else if (mode == Mode::selectDirectory && entry.isDirectory) {
+					nextPath = entry.path;
+					selectedPath = entry.path;
+					action = Action::selectedDirectory;
 				}
 			}
 		});
@@ -938,8 +953,12 @@ void FileSelector::renderColumnsView(ImVec2 size) {
 			if (ImGui::Selectable(entry.nameString.c_str(), entry.isSelected, ImGuiSelectableFlags_AllowDoubleClick)) {
 				handleEntrySelection(entry);
 			}
+
+			// render popup context menu for right click (ctrl-click on MacOS)
+			renderEntryContextMenu(entry);
 	});
 
+	renderListingContextMenu();
 	ImGui::EndChild();
 
 	if (scrollToRight) {
@@ -956,6 +975,7 @@ void FileSelector::renderColumnsView(ImVec2 size) {
 //
 
 void FileSelector::renderIcon(const IconData& data) {
+	// run external icon renderer as first choice (if configured and willed to render this icon)
 	bool useBuiltInIcons = true;
 
 	if (iconRenderer) {
@@ -964,6 +984,7 @@ void FileSelector::renderIcon(const IconData& data) {
 		}
 	}
 
+	// use the internal icon rendering capabilities
 	if (useBuiltInIcons) {
 		if (data.isDirectory) {
 			renderFolder(data.drawList, data.pos, data.scale);
@@ -980,51 +1001,95 @@ void FileSelector::renderIcon(const IconData& data) {
 //
 
 void FileSelector::renderEntryContextMenu(Entry& entry) {
-	if (ImGui::MenuItem(labels.rename.c_str())) {
-		openRename = true;
-		oldMoveName = entry.nameString;
-	}
+	if (ImGui::BeginPopupContextItem()) {
+		if (ImGui::MenuItem(labels.rename.c_str())) {
+			openRename = true;
+			oldMoveName = entry.nameString;
+		}
 
-	if (ImGui::MenuItem(labels.moveToTrash.c_str())) {
-		if (moveToTrashCan(entry.path, errorMessage)) {
-			if (entry.isSelected) {
-				unSelectEntry(entry);
+		if (ImGui::MenuItem(labels.moveToTrash.c_str())) {
+			if (moveToTrashCan(entry.path, errorMessage)) {
+				if (entry.isSelected) {
+					unSelectEntry(entry);
+				}
+
+				refreshListings = true;
+
+			} else {
+				openError = true;
 			}
-
-			refreshListings = true;
-
-		} else {
-			openError = true;
 		}
-	}
 
-	if (ImGui::MenuItem(labels.duplicate.c_str())) {
-		std::error_code ec;
+		if (ImGui::MenuItem(labels.duplicate.c_str())) {
+			std::error_code ec;
 
-		std::filesystem::copy(
-			entry.path,
-			getDuplicatePathName(entry.path),
-			std::filesystem::copy_options::recursive,
-			ec);
+			std::filesystem::copy(
+				entry.path,
+				getDuplicatePathName(entry.path),
+				std::filesystem::copy_options::recursive,
+				ec);
 
-		if (ec) {
-			errorMessage = ec.message();
-			openError = true;
+			if (ec) {
+				errorMessage = ec.message();
+				openError = true;
 
-		} else {
-			nextPath = state.currentPath;
+			} else {
+				nextPath = state.currentPath;
+			}
 		}
-	}
 
-	if (ImGui::MenuItem(labels.permissions.c_str())) {
-		oldPermissions = std::filesystem::status(entry.path).permissions();
-		newPermissions = oldPermissions;
-		permissionsPath = entry.path;
-		openPermissions = true;
-	}
+		if (ImGui::MenuItem(labels.permissions.c_str())) {
+			oldPermissions = std::filesystem::status(entry.path).permissions();
+			newPermissions = oldPermissions;
+			permissionsPath = entry.path;
+			openPermissions = true;
+		}
 
-	if (ImGui::MenuItem(labels.showInFinder.c_str())) {
-		showInFinder(entry.path.parent_path());
+		if (ImGui::MenuItem(labels.showInFinder.c_str())) {
+			showInFinder(entry.path.parent_path());
+		}
+
+		ImGui::EndPopup();
+	}
+}
+
+
+//
+//	FileSelector::renderListingContextMenu
+//
+
+void FileSelector::renderListingContextMenu() {
+	if (ImGui::BeginPopupContextWindow(nullptr, ImGuiPopupFlags_NoOpenOverItems)) {
+		auto sortMenu = [this](const std::string& label, SortColumn column) {
+			bool isSelected = state.sortColumn == column;
+
+			if (ImGui::MenuItem(label.c_str(), nullptr, isSelected)) {
+				if (isSelected) {
+					state.sortOrder = (state.sortOrder == SortOrder::ascending)
+						? SortOrder::descending
+						: SortOrder::ascending;
+
+				} else {
+					state.sortColumn = column;
+					state.sortOrder = SortOrder::ascending;
+				}
+
+				listing.sort(state);
+			}
+		};
+
+		if (ImGui::MenuItem(labels.showInFinder.c_str())) {
+			showInFinder(state.currentPath.parent_path());
+		}
+
+		ImGui::Separator();
+
+		ImGui::TextDisabled("%s", labels.sortItemsBy.c_str());
+		sortMenu(labels.nameColumn, SortColumn::name);
+		sortMenu(labels.typeColumn, SortColumn::type);
+		sortMenu(labels.dateColumn, SortColumn::date);
+		sortMenu(labels.sizeColumn, SortColumn::size);
+		ImGui::EndPopup();
 	}
 }
 
@@ -1065,7 +1130,11 @@ void FileSelector::renderActionButtons() {
 		ImGui::BeginDisabled();
 	}
 
-	if (ImGui::Button(okLabel.c_str(), size) || (okAvailable && ImGui::Shortcut(ImGuiKey_Enter, ImGuiInputFlags_RouteOverActive))) {
+	if (ImGui::Button(okLabel.c_str(), size) ||
+		(okAvailable && ImGui::Shortcut(ImGuiKey_Enter, ImGuiInputFlags_RouteFromRootWindow)) ||
+		virtualOK) {
+
+		virtualOK = false;
 		handleOk();
 	}
 
@@ -1718,6 +1787,7 @@ bool FileSelector::inputPath(const char* label, std::string* value) {
 	// text input field with data from std::string while applying naming rules for path name parts
 	ImGuiInputTextFlags flags =
 		ImGuiInputTextFlags_NoUndoRedo |
+		ImGuiInputTextFlags_EnterReturnsTrue |
 		ImGuiInputTextFlags_CallbackResize |
 		ImGuiInputTextFlags_CallbackCharFilter;
 
@@ -1777,6 +1847,119 @@ void FileSelector::permissionCheckBox(const std::string& label, std::filesystem:
 			newPermissions &= ~mask;
 		}
 	}
+}
+
+
+//
+//	FileSelector::selectEntry
+//
+
+void FileSelector::selectEntry(const std::filesystem::path& path) {
+	for (auto& entry : listing) {
+		if (entry.path == path) {
+			selectEntry(entry);
+		}
+	}
+}
+
+
+//
+//	FileSelector::selectEntry
+//
+
+void FileSelector::selectEntry(Entry& entry) {
+	if (!entry.isSelected) {
+		if (mode == Mode::selectFiles) {
+			selectedPaths.emplace_back(entry.path);
+
+		} else {
+			listing.clearSelections();
+			selectedPath = entry.path;
+		}
+
+		entry.isSelected = true;
+	}
+}
+
+
+//
+//	FileSelector::unSelectEntry
+//
+
+void FileSelector::unSelectEntry(Entry& entry) {
+	if (entry.isSelected) {
+		if (mode == Mode::selectFiles) {
+			selectedPaths.erase(
+				std::remove(
+					selectedPaths.begin(),
+					selectedPaths.end(),
+					entry.path),
+				selectedPaths.end());
+
+		} else {
+			selectedPath.clear();
+		}
+
+		entry.isSelected = false;
+	}
+}
+
+
+//
+//	FileSelector::toggleEntrySelection
+//
+
+void FileSelector::toggleEntrySelection(Entry& entry) {
+	if (entry.isSelected) {
+		unSelectEntry(entry);
+
+	} else {
+		selectEntry(entry);
+	}
+}
+
+
+//
+//	FileSelector::getDuplicatePathName
+//
+
+std::filesystem::path FileSelector::getDuplicatePathName(const std::filesystem::path& path) {
+	// get path parts
+	const auto parent = path.parent_path();
+	const auto extension = path.extension().string();
+	auto stem = path.stem().string();
+
+	// adjust stem if it's already a copy
+	std::regex regex(" " + labels.copy + "( [0-9]+)?$");
+	std::smatch match;
+
+	if (std::regex_search(stem, match, regex)) {
+		stem = stem.substr(0, stem.size() - match.length());
+	}
+
+	// try the first macOS duplicate variant: "filename copy.ext"
+	auto candidate = parent / (stem + " " + labels.copy + extension);
+	auto done = false;
+	auto counter = 2;
+
+	if (!std::filesystem::exists(candidate)) {
+		done = true;
+	}
+
+	// if "filename copy.ext" also exists, start incrementing: "filename copy 2.ext", etc.
+	while (!done) {
+		candidate = parent / (stem + " " + labels.copy + " " + std::to_string(counter) + extension);
+
+		if (std::filesystem::exists(candidate)) {
+			counter++;
+
+		} else {
+			done = true;
+		}
+	}
+
+	// return path name for duplicate
+	return candidate;
 }
 
 
@@ -1988,106 +2171,6 @@ std::string FileSelector::Entry::readableDate(const Labels& labels) {
 	std::stringstream ss;
 	ss << std::put_time(&localTime, labels.timeFormat.c_str());
 	return ss.str();
-}
-
-
-//
-//	FileSelector::selectEntry
-//
-
-void FileSelector::selectEntry(Entry& entry) {
-	if (!entry.isSelected) {
-		if (mode == Mode::selectFiles) {
-			selectedPaths.emplace_back(entry.path);
-
-		} else {
-			listing.clearSelections();
-			selectedPath = entry.path;
-		}
-
-		entry.isSelected = true;
-	}
-}
-
-
-//
-//	FileSelector::unSelectEntry
-//
-
-void FileSelector::unSelectEntry(Entry& entry) {
-	if (entry.isSelected) {
-		if (mode == Mode::selectFiles) {
-			selectedPaths.erase(
-				std::remove(
-					selectedPaths.begin(),
-					selectedPaths.end(),
-					entry.path),
-				selectedPaths.end());
-
-		} else {
-			selectedPath.clear();
-		}
-
-		entry.isSelected = false;
-	}
-}
-
-
-//
-//	FileSelector::toggleEntrySelection
-//
-
-void FileSelector::toggleEntrySelection(Entry& entry) {
-	if (entry.isSelected) {
-		unSelectEntry(entry);
-
-	} else {
-		selectEntry(entry);
-	}
-}
-
-
-//
-//	FileSelector::getDuplicatePathName
-//
-
-std::filesystem::path FileSelector::getDuplicatePathName(const std::filesystem::path& path) {
-	// get path parts
-	const auto parent = path.parent_path();
-	const auto extension = path.extension().string();
-	auto stem = path.stem().string();
-
-	// adjust stem if it's already a copy
-	std::regex regex(" " + labels.copy + "( [0-9]+)?$");
-	std::smatch match;
-
-	if (std::regex_search(stem, match, regex)) {
-		stem = stem.substr(0, stem.size() - match.length());
-	}
-
-	// try the first macOS duplicate variant: "filename copy.ext"
-	auto candidate = parent / (stem + " " + labels.copy + extension);
-	auto done = false;
-	auto counter = 2;
-
-	if (!std::filesystem::exists(candidate)) {
-		done = true;
-	}
-
-	// if "filename copy.ext" also exists, start incrementing: "filename copy 2.ext", etc.
-	while (!done) {
-		candidate = parent / (stem + " " + labels.copy + " " + std::to_string(counter) + extension);
-
-		if (std::filesystem::exists(candidate)) {
-			counter++;
-
-		} else {
-			done = true;
-		}
-	}
-
-	// return path name for duplicate
-	return candidate;
 }
 
 
@@ -2689,19 +2772,25 @@ void FileSelector::showInFinder(const std::filesystem::path& path) {
 //	Icon codepoints
 //
 
-static constexpr FileSelector::CodePoint folder = u8"\uf101";
-static constexpr FileSelector::CodePoint file = u8"\uf102";
-static constexpr FileSelector::CodePoint fileWord = u8"\uf103";
-static constexpr FileSelector::CodePoint fileVideo = u8"\uf104";
-static constexpr FileSelector::CodePoint filePowerpoint = u8"\uf105";
-static constexpr FileSelector::CodePoint fileMusic = u8"\uf106";
-static constexpr FileSelector::CodePoint fileImage = u8"\uf107";
-static constexpr FileSelector::CodePoint fileExcel = u8"\uf108";
-static constexpr FileSelector::CodePoint fileDocument = u8"\uf109";
-static constexpr FileSelector::CodePoint fileDelimited = u8"\uf10a";
-static constexpr FileSelector::CodePoint fileCog = u8"\uf10b";
-static constexpr FileSelector::CodePoint fileCode = u8"\uf10c";
-static constexpr FileSelector::CodePoint fileChart = u8"\uf10d";
+#if (defined(_MSVC_LANG) && _MSVC_LANG >= 202002L) || (__cplusplus >= 202002L)
+	using CodePoint = const char8_t*;
+#else
+	using CodePoint = const char*;
+#endif
+
+static constexpr CodePoint folder = u8"\uf101";
+static constexpr CodePoint file = u8"\uf102";
+static constexpr CodePoint fileWord = u8"\uf103";
+static constexpr CodePoint fileVideo = u8"\uf104";
+static constexpr CodePoint filePowerpoint = u8"\uf105";
+static constexpr CodePoint fileMusic = u8"\uf106";
+static constexpr CodePoint fileImage = u8"\uf107";
+static constexpr CodePoint fileExcel = u8"\uf108";
+static constexpr CodePoint fileDocument = u8"\uf109";
+static constexpr CodePoint fileDelimited = u8"\uf10a";
+static constexpr CodePoint fileCog = u8"\uf10b";
+static constexpr CodePoint fileCode = u8"\uf10c";
+static constexpr CodePoint fileChart = u8"\uf10d";
 
 
 //
@@ -2900,6 +2989,34 @@ static uint8_t iconData[2992] = {
 
 
 //
+//	renderIconGlyph
+//
+
+static void renderIconGlyph(ImDrawList* drawList, ImVec2 pos, float scale, CodePoint codepoint) {
+	static ImFont* font = nullptr;
+
+	if (!font) {
+		ImFontConfig config;
+		std::copy_n("Icons", 6, config.Name);
+		config.FontDataOwnedByAtlas = false;
+
+		font = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(
+			static_cast<void*>(iconData),
+			static_cast<int>(sizeof(iconData)),
+			0.0f,
+			&config);
+	}
+
+	drawList->AddText(
+		font,
+		ImGui::GetStyle().FontSizeBase * scale,
+		pos,
+		ImGui::GetColorU32(ImGuiCol_TextDisabled),
+		reinterpret_cast<const char*>(codepoint));
+}
+
+
+//
 //	FileSelector::renderFile
 //
 
@@ -2940,7 +3057,7 @@ void FileSelector::renderFile(ImDrawList* drawList, ImVec2 pos, float scale, con
 		codepoint = icons[extension];
 	}
 
-	renderIcon(drawList, pos, scale, codepoint);
+	renderIconGlyph(drawList, pos, scale, codepoint);
 }
 
 
@@ -2949,33 +3066,5 @@ void FileSelector::renderFile(ImDrawList* drawList, ImVec2 pos, float scale, con
 //
 
 void FileSelector::renderFolder(ImDrawList* drawList, ImVec2 pos, float scale) {
-	renderIcon(drawList, pos, scale, folder);
-}
-
-
-//
-//	FileSelector::renderIcon
-//
-
-void FileSelector::renderIcon(ImDrawList* drawList, ImVec2 pos, float scale, CodePoint codepoint) {
-	static ImFont* font = nullptr;
-
-	if (!font) {
-		ImFontConfig config;
-		std::copy_n("Icons", 6, config.Name);
-		config.FontDataOwnedByAtlas = false;
-
-		font = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(
-			static_cast<void*>(iconData),
-			static_cast<int>(sizeof(iconData)),
-			0.0f,
-			&config);
-	}
-
-	drawList->AddText(
-		font,
-		ImGui::GetStyle().FontSizeBase * scale,
-		pos,
-		ImGui::GetColorU32(ImGuiCol_TextDisabled),
-		reinterpret_cast<const char*>(codepoint));
+	renderIconGlyph(drawList, pos, scale, folder);
 }
