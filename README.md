@@ -38,7 +38,7 @@ You can find all file selector source code components in the
 - Labels and action names can be fully customized to support internationalization.
 - API calls are available to see what user selected, see [example](example/selector.cpp) and [documentation](docs/overview.md).
 - Provides optional sidebar for quick navigation to favorites, cloud, locations and/or media.
-- Sidebar groups are collapsible and are are hidden when empty.
+- Sidebar groups are collapsible and are hidden when empty.
 - Sidebar size can be adjusted by dragging right side.
 - Default sidebar is MacOS-like but can be completely [customized/adjusted](docs/sidebar.md).
 - Provides directory history navigation (backwards, forwards) as if they are hyperlinks in a browser.
@@ -57,7 +57,7 @@ You can find all file selector source code components in the
 		- "xxx yyy"  display entries containing "xxx yyy"
 		- xxx,yyy    display entries containing "xxx" or "yyy"
 		- -xxx       hide entries containing "xxx"
-- Directories can be sorted (ascending/descending) by name, date or size.
+- Directories can be sorted (ascending/descending) by name, file type, date or size.
 - Quick navigation to any parent directory.
 - Quick navigation to places recently visited.
 - Ability to create a new folder.
@@ -88,7 +88,8 @@ Dear ImGui context by doing the following:
 ## Versioning
 
 This repository includes releases with a numbering scheme synchronized with Dear ImGui.
-This will allow people to quickly find a version of the widgets compatible with a specific Dear ImGui version.
+This will allow people to quickly find a version of the widgets compatible with a specific
+Dear ImGui version.
 
 ## Issues
 
@@ -103,10 +104,11 @@ are available. If you find any problems or want to make a suggestion for improve
 
 ImGuiFileSelector was written from scratch by [Johan A. Goossens](https://github.com/goossens)
 and if you end up using (parts of) this repository, a shoutout or Github star would be appreciated.
-Other notification systems exist on Git but many of them have not been maintained for a bit.
+Other file selectors for Dear ImGui exist on GitHub but many of them have not been maintained for a
+bit and none of them have a MacOS pedigree.
 
 A big thank you to [Omar Cornut](https://github.com/ocornut/imgui) for creating Dear ImGui
-in the first place. Without you, this notification system would not exist.
+in the first place. Without you, this file selector would not exist.
 
 ## License
 
