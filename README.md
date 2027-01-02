@@ -8,7 +8,7 @@
 ![Repo activity](https://img.shields.io/github/commit-activity/m/goossens/ImGuiFileSelector?label=Commits&style=for-the-badge)
 <br/>
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
-![Maintained](https://img.shields.io/maintenance/yes/2026?style=for-the-badge)
+![Maintained](https://img.shields.io/maintenance/yes/2027?style=for-the-badge)
 
 # ImGuiFileSelector
 
@@ -28,7 +28,7 @@ You can find all file selector source code components in the
 
 - Works on MacOS, Linux and Windows.
 - Works with latest Dear ImGui version (currently v1.93.0 and 1.93.1) and does not use deprecated functions.
-- Is C++17 based (not unreasonable in 2026 I think) although Dear ImGui still uses C++11.
+- Is C++17 based (not unreasonable in 2027 I think) although Dear ImGui still uses C++11.
 - Has no runtime dependencies other than Dear ImGui and the C++17 Standard Template Library (STL).
 - Offers four different modes:
 	- Select a file to open.

@@ -1,5 +1,5 @@
 #	FileSelector - A file select dialog for Dear ImGui.
-#	Copyright (c) 2026 Johan A. Goossens. All rights reserved.
+#	Copyright (c) 2026-2027 Johan A. Goossens. All rights reserved.
 #
 #	This work is licensed under the terms of the MIT license.
 #	For a copy, see <https://opensource.org/licenses/MIT>.
